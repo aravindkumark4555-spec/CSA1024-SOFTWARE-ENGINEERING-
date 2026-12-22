@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GoBus – Bus Booking Prototype</title>
+<meta name="claude:search" content="A two-page bus booking prototype with a login screen and a bus search screen. Enter a route and date, see sample buses styled as tickets, and try booking one.">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef3f2;--card:#fff;--ink:#12302f;--mute:#56706e;--line:#c9d8d6;--brand:#0f6b66;--sun:#ffb627;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0d1b1b;--card:#152928;--ink:#e7f2f0;--mute:#9bb5b2;--line:#2c4745}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0d1b1b;--card:#152928;--ink:#e7f2f0;--mute:#9bb5b2;--line:#2c4745}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px Outfit,system-ui,sans-serif}
+[hidden]{display:none!important}
+.wrap{max-width:720px;margin:auto;padding:24px 16px}
+.hero{background:#0f6b66;color:#fff;border-radius:20px 20px 0 0;padding:28px 24px 0}
+h1{margin:0;font-size:2rem;font-weight:800}
+.hero p{margin:4px 0 18px}
+.road{border-bottom:4px dashed var(--sun);font-size:2.4rem;line-height:1}
+.bus{display:inline-block;transform:scaleX(-1)}
+.panel{background:var(--card);border-radius:0 0 20px 20px;padding:24px;display:grid;gap:14px}
+label{display:grid;gap:6px;font-weight:600}
+input,select{font:inherit;padding:12px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);width:100%}
+button{font:inherit;font-weight:600;padding:12px 18px;border:0;border-radius:10px;background:var(--sun);color:#1d2200;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.msg{color:#c0392b;margin:0;min-height:1em}
+.row{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.link{background:none;color:#fff;border:1px solid #fff;float:right;padding:6px 12px}
+.ticket{display:flex;background:var(--card);border-radius:14px;margin-top:14px}
+.info{flex:1;padding:16px}
+.info b{font-size:1.15rem}
+.info small{display:block;color:var(--mute)}
+.stub{border-left:3px dashed var(--line);padding:16px;display:grid;gap:8px;place-content:center;text-align:center;font-weight:800}
+#done{background:var(--brand);color:#fff;padding:14px;border-radius:12px;margin-top:14px}
+</style>
+</head>
+<body>
+<main class="wrap" id="login">
+  <div class="hero"><h1>GoBus</h1><p>Log in to book your next trip.</p><div class="road"><span class="bus">🚌</span></div></div>
+  <form class="panel" id="loginForm" novalidate>
+    <label>Email <input id="email" type="email" placeholder="you@example.com"></label>
+    <label>Password <input id="pass" type="password" placeholder="At least 4 characters"></label>
+    <p class="msg" id="loginMsg" role="alert"></p>
+    <button>Log in</button>
+  </form>
+</main>
+
+<main class="wrap" id="search" hidden>
+  <div class="hero"><button class="link" id="logout">Log out</button><h1>Find your bus</h1><p id="hello"></p><div class="road"><span class="bus">🚌</span></div></div>
+  <form class="panel" id="searchForm" novalidate>
+    <div class="row">
+      <label>From <select id="from"></select></label>
+      <label>To <select id="to"></select></label>
+      <label>Travel date <input id="date" type="date"></label>
+    </div>
+    <button type="button" id="swap">⇅ Swap cities</button>
+    <p class="msg" id="searchMsg" role="alert"></p>
+    <button>Search buses</button>
+  </form>
+  <div id="done" role="status" hidden></div>
+  <section id="results" aria-live="polite"></section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const cities = ['Chennai','Bengaluru','Coimbatore','Madurai','Trichy','Salem'];
+for (const id of ['from','to']) cities.forEach(c => $(id).add(new Option(c)));
+$('to').value = 'Bengaluru';
+const d = new Date();
+const today = new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+$('date').value = $('date').min = today;
+
+function show(page) {
+  $('login').hidden = page !== 'login';
+  $('search').hidden = page !== 'search';
+  scrollTo(0, 0);
+}
+$('loginForm').onsubmit = e => {
+  e.preventDefault();
+  const email = $('email').value.trim();
+  if (!/^\S+@\S+\.\S+$/.test(email)) return $('loginMsg').textContent = 'Enter a valid email address.';
+  if ($('pass').value.length < 4) return $('loginMsg').textContent = 'Password needs at least 4 characters.';
+  $('loginMsg').textContent = '';
+  $('hello').textContent = 'Welcome, ' + email.split('@')[0] + '!';
+  show('search');
+};
+$('logout').onclick = () => { $('loginForm').reset(); clearResults(); show('login'); };
+function clearResults() { $('results').innerHTML = ''; $('done').hidden = true; $('searchMsg').textContent = ''; }
+$('swap').onclick = () => { [$('from').value, $('to').value] = [$('to').value, $('from').value]; clearResults(); };
+$('searchForm').onchange = clearResults;
+
+const buses = [
+  ['Green Line Express','AC Sleeper','06:30 AM',850,12],
+  ['City Rider','Non-AC Seater','01:15 PM',420,27],
+  ['Night Star','AC Semi-Sleeper','10:45 PM',680,8]
+];
+$('searchForm').onsubmit = e => {
+  e.preventDefault();
+  clearResults();
+  const from = $('from').value, to = $('to').value, date = $('date').value;
+  if (from === to) return $('searchMsg').textContent = 'Choose two different cities.';
+  if (!date || date < today) return $('searchMsg').textContent = 'Pick today or a later date.';
+  buses.forEach(([name, type, time, fare, seats]) => {
+    const t = document.createElement('article');
+    t.className = 'ticket';
+    t.innerHTML = `<div class="info"><b>${name}</b><small>${type}</small><p>${from} to ${to}<br>Departs ${time}</p><small>${seats} seats left</small></div><div class="stub">₹${fare}<button type="button">Book</button></div>`;
+    t.querySelector('button').onclick = () => {
+      $('done').textContent = `Demo booking confirmed: ${name}, ${from} to ${to}, ${date} at ${time}.`;
+      $('done').hidden = false;
+      $('done').scrollIntoView({block: 'center'});
+    };
+    $('results').append(t);
+  });
+};
+</script>
+</body>
+</html>
